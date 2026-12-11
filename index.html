@@ -620,7 +620,7 @@ details.steps div{margin-top:8px;font-size:13.5px;line-height:1.8}
     <div class="unit">سجل الحالات والأدوات · وحدة المناظير — مستشفى العربي</div>
     <button class="btn" id="enterBtn">دخول</button>
   </div>
-  <div class="smallnote">بياناتك محفوظة على جهازك فقط — بدون حسابات.</div>
+  <div class="smallnote">بياناتك محفوظة على جهازك وبتتزامن بين أجهزتك — بدون حسابات.</div>
 </div>
 
 <!-- ===== HOME ===== -->
@@ -1591,5 +1591,10 @@ renderAll();
 /* installable app: service worker */
 if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){ window.addEventListener('load', function(){ try{ navigator.serviceWorker.register('sw.js'); }catch(e){} }); }
 </script>
+<script>
+/* مزامنة بين الموبايل والكمبيوتر */
+window.APP_SYNC={"base":"https://firestore.googleapis.com/v1/projects/endoscopy-booking-b0297/databases/(default)/documents","key":"AIzaSyAb68KhHL0AaAPY4fGfoqEsBQtH8gg9lHI","col":"fiwgw7e2kj2bf6fwpk","doc":"main","keys":["ercp-log-v1"],"pollMs":30000};
+</script>
+<script src="sync.js"></script>
 </body>
 </html>

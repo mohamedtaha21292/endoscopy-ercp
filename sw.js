@@ -1,5 +1,5 @@
-const CACHE = 'ercp-shell-v2';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest'];
+const CACHE = 'ercp-shell-v3';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'sync.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(()=>{}).then(()=>self.skipWaiting()));
 });
