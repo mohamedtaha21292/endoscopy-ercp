@@ -91,6 +91,77 @@
     }
   }
 
+
+  /* #del=<exact name>: remove matching records once, then strip the hash (harmless when nothing matches) */
+  function normName(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function isTarget(o, t) {
+    if (!o || typeof o !== 'object') return false;
+    var f = ['name', 'pt', 'patient', 'staffName', 'staff', 'title'];
+    for (var i = 0; i < f.length; i++) { if (normName(o[f[i]]) === t) return true; }
+    return false;
+  }
+  function cleanNode(node, t) {
+    var removed = 0;
+    if (Array.isArray(node)) {
+      var out = [];
+      for (var i = 0; i < node.length; i++) {
+        var it = node[i];
+        if (typeof it === 'string' ? (normName(it) === t) : isTarget(it, t)) { removed++; continue; }
+        var r = cleanNode(it, t);
+        removed += r.removed;
+        out.push(r.value);
+      }
+      return { value: out, removed: removed };
+    }
+    if (node && typeof node === 'object') {
+      var o2 = {};
+      for (var k in node) {
+        if (!Object.prototype.hasOwnProperty.call(node, k)) continue;
+        var r2 = cleanNode(node[k], t);
+        removed += r2.removed;
+        o2[k] = r2.value;
+      }
+      return { value: o2, removed: removed };
+    }
+    return { value: node, removed: 0 };
+  }
+  function hashDel() {
+    var h = String(location.hash || '');
+    if (h.indexOf('#del=') !== 0) return;
+    var raw = h.slice(5), name = '';
+    try { name = decodeURIComponent(raw); } catch (e) { name = raw; }
+    var t = normName(name);
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    if (!t) return;
+    var removed = 0;
+    for (var i = 0; i < KEYS.length; i++) {
+      var key = PREFIX + KEYS[i], val = null;
+      try { val = localStorage.getItem(key); } catch (e) {}
+      if (!val) continue;
+      var obj = null;
+      try { obj = JSON.parse(val); } catch (e) { continue; }
+      var res = cleanNode(obj, t);
+      if (res.removed) {
+        removed += res.removed;
+        try { localStorage.setItem(key, JSON.stringify(res.value)); } catch (e) {}
+      }
+    }
+    var msg = removed ? ('اتشال ' + removed + ' سجل') : 'مفيش سجل بالاسم ده';
+    try { sessionStorage.setItem('appsync.delmsg', msg); } catch (e) {}
+    ui(msg);
+    if (removed) {
+      setTimeout(function () { try { push(); } catch (e) {} }, 200);
+      setTimeout(function () { try { location.reload(); } catch (e) {} }, 3200);
+    }
+  }
+  function delNotice() {
+    var m = '';
+    try { m = sessionStorage.getItem('appsync.delmsg') || ''; } catch (e) {}
+    if (!m) return;
+    try { sessionStorage.removeItem('appsync.delmsg'); } catch (e) {}
+    setTimeout(function () { ui(m); }, 600);
+  }
+
   function addRefreshButton() {
     if (refreshBtn || !document.body) return;
     refreshBtn = document.createElement('button');
@@ -198,10 +269,10 @@
       var remote = {};
       try { remote = JSON.parse(raw) || {}; } catch (e) { return; }
       var loc = localSize();
-      /* first contact with data on both sides: let him choose, never auto-replace */
-      if (getN(LS_AT) === 0 && loc > 2 && raw.length > 2) { ask(remote, rat, raw); return; }
-      /* never let a much smaller cloud copy replace this device's data */
+      /* never let a much smaller (or empty) cloud copy replace this device's data — checked before asking */
       if (loc > 200 && raw.length < loc * 0.5) { setS(LS_SENT, ''); push(); ui('النسخة السحابية أصغر من بياناتك — بياناتك اترفعت'); return; }
+      /* first contact with real data on both sides: let him choose, never auto-replace */
+      if (getN(LS_AT) === 0 && loc > 2 && raw.length > 2) { ask(remote, rat, raw); return; }
       backupLocal();
       apply(remote); setN(LS_AT, rat); setS(LS_SENT, raw);
       if (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
@@ -223,8 +294,10 @@
 
   function boot() {
     try {
+      try { hashDel(); } catch (e) {}
       addRefreshButton();
       authBar();
+      delNotice();
       refreshNotice();
       firebase.initializeApp(CFG.fb);
       db = firebase.firestore();
