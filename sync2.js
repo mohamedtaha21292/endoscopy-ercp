@@ -56,6 +56,41 @@
     chipTimer = setTimeout(function () { chip.style.opacity = '0'; }, 2600);
   }
 
+  function authBar() {
+    if (!document.body) return;
+    var bar = document.getElementById('syncBar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'syncBar';
+      bar.setAttribute('dir', 'rtl');
+      bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2147483002;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:6px 10px;background:rgba(23,32,36,.96);color:#fff;font:12px/1.5 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;box-shadow:0 1px 6px rgba(0,0,0,.25)';
+      document.body.appendChild(bar);
+      document.body.style.paddingTop = '34px';
+    }
+    var u = auth && auth.currentUser ? String(auth.currentUser.email || '') : '';
+    bar.textContent = '';
+    var msg = document.createElement('span');
+    if (u) {
+      msg.textContent = 'المزامنة شغالة ✓ · ' + u;
+      bar.appendChild(msg);
+      var out = document.createElement('button');
+      out.type = 'button';
+      out.textContent = 'خروج';
+      out.style.cssText = 'border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:999px;padding:2px 10px;font:12px inherit;cursor:pointer';
+      out.onclick = function () { if (auth) auth.signOut(); };
+      bar.appendChild(out);
+    } else {
+      msg.textContent = 'بياناتك على حسابك:';
+      bar.appendChild(msg);
+      var inn = document.createElement('button');
+      inn.type = 'button';
+      inn.textContent = 'سجّل دخول بجوجل';
+      inn.style.cssText = 'border:0;background:#0c7a6b;color:#fff;border-radius:999px;padding:3px 12px;font:12px inherit;cursor:pointer';
+      inn.onclick = function () { signIn(); };
+      bar.appendChild(inn);
+    }
+  }
+
   function addRefreshButton() {
     if (refreshBtn || !document.body) return;
     refreshBtn = document.createElement('button');
@@ -124,6 +159,34 @@
     } catch (e) {}
   }
 
+  function ask(remote, rat, raw) {
+    if (panel || !document.body) return;
+    panel = document.createElement('div');
+    panel.setAttribute('dir', 'rtl');
+    panel.style.cssText = 'position:fixed;inset:auto 10px 10px 10px;z-index:2147483001;background:#1f262a;color:#fff;border-radius:14px;padding:12px 14px;font:13px/1.7 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.3)';
+    var t = document.createElement('div');
+    t.textContent = 'الجهاز ده فيه بيانات، وفيه بيانات متزامنة من جهاز تاني. تحب نعمل إيه؟';
+    panel.appendChild(t);
+    var row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:8px;margin-top:10px';
+    var b1 = document.createElement('button');
+    b1.textContent = 'استخدم نسخة السحابة';
+    b1.style.cssText = 'flex:1;padding:9px 10px;border:0;border-radius:9px;background:#0c7a6b;color:#fff;font:13px inherit;cursor:pointer';
+    b1.onclick = function () {
+      backupLocal();
+      panel.remove(); panel = null;
+      apply(remote); setN(LS_AT, rat); setS(LS_SENT, raw);
+      location.reload();
+    };
+    var b2 = document.createElement('button');
+    b2.textContent = 'ارفع بيانات الجهاز';
+    b2.style.cssText = 'flex:1;padding:9px 10px;border:0;border-radius:9px;background:#3a444a;color:#fff;font:13px inherit;cursor:pointer';
+    b2.onclick = function () { panel.remove(); panel = null; setS(LS_SENT, ''); push(); };
+    row.appendChild(b1); row.appendChild(b2);
+    panel.appendChild(row);
+    document.body.appendChild(panel);
+  }
+
   function start() {
     if (unsub) return;
     unsub = db.collection(COL).doc(DOC).onSnapshot(function (snap) {
@@ -135,6 +198,8 @@
       var remote = {};
       try { remote = JSON.parse(raw) || {}; } catch (e) { return; }
       var loc = localSize();
+      /* first contact with data on both sides: let him choose, never auto-replace */
+      if (getN(LS_AT) === 0 && loc > 2 && raw.length > 2) { ask(remote, rat, raw); return; }
       /* never let a much smaller cloud copy replace this device's data */
       if (loc > 200 && raw.length < loc * 0.5) { setS(LS_SENT, ''); push(); ui('النسخة السحابية أصغر من بياناتك — بياناتك اترفعت'); return; }
       backupLocal();
@@ -159,6 +224,7 @@
   function boot() {
     try {
       addRefreshButton();
+      authBar();
       refreshNotice();
       firebase.initializeApp(CFG.fb);
       db = firebase.firestore();
@@ -167,7 +233,8 @@
       auth.onAuthStateChanged(function (u) {
         var em = u ? String(u.email || '').toLowerCase() : '';
         if (u && em === ADMIN) { start(); ui('المزامنة شغالة ✓'); }
-        else { stop(); ui('مزامنة الأجهزة — سجّل دخول بجوجل', signIn); }
+        else { stop(); if (u) ui('الحساب ده مش صاحب البرنامج'); }
+        authBar();
       });
     } catch (e) {}
   }
