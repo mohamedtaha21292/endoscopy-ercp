@@ -125,6 +125,26 @@
     }
     return { value: node, removed: 0 };
   }
+
+  function purgeLocal() {
+    var list = CFG.purge || [], total = 0;
+    if (!list.length) return 0;
+    for (var i = 0; i < KEYS.length; i++) {
+      var key = PREFIX + KEYS[i], val = null;
+      try { val = localStorage.getItem(key); } catch (e) {}
+      if (!val) continue;
+      var obj = null;
+      try { obj = JSON.parse(val); } catch (e) { continue; }
+      var rem = 0;
+      for (var j = 0; j < list.length; j++) {
+        var r = cleanNode(obj, normName(list[j]));
+        obj = r.value; rem += r.removed;
+      }
+      if (rem) { total += rem; try { localStorage.setItem(key, JSON.stringify(obj)); } catch (e) {} }
+    }
+    return total;
+  }
+
   function hashDel() {
     var h = String(location.hash || '');
     if (h.indexOf('#del=') !== 0) return;
@@ -219,6 +239,8 @@
       try { if (localStorage.getItem(PREFIX + k) !== v) localStorage.setItem(PREFIX + k, v); } catch (e) {}
     }
     applying = false;
+    var purged = purgeLocal();
+    if (purged) { setS(LS_SENT, ''); setTimeout(push, 200); }
   }
 
   function backupLocal() {
@@ -294,6 +316,7 @@
 
   function boot() {
     try {
+      try { purgeLocal(); } catch (e) {}
       try { hashDel(); } catch (e) {}
       addRefreshButton();
       authBar();
