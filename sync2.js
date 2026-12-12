@@ -66,6 +66,7 @@
     var btn = document.getElementById('syncCardBtn');
     if (!anchor) { if (btn) btn.remove(); return; }
     var u = auth && auth.currentUser ? String(auth.currentUser.email || '') : '';
+    if (!u) { if (btn) btn.remove(); return; }
     if (!btn) {
       btn = document.createElement('button');
       btn.id = 'syncCardBtn';
@@ -73,7 +74,7 @@
       btn.setAttribute('dir', 'rtl');
       btn.style.cssText = 'display:block;width:100%;margin-top:10px;padding:8px 12px;border:1px solid rgba(0,0,0,.12);background:#f1f5f5;color:#33484c;border-radius:10px;font:13px/1.5 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;cursor:pointer';
     }
-    btn.textContent = u ? ('خروج (' + u + ')') : 'سجّل دخول بجوجل';
+    btn.textContent = 'خروج (' + u + ')';
     btn.onclick = function () { if (!auth) return; if (auth.currentUser) auth.signOut(); else signIn(); };
     if (anchor.parentNode && btn.previousElementSibling !== anchor) anchor.parentNode.insertBefore(btn, anchor.nextSibling);
   }
