@@ -71,11 +71,11 @@
     bar.textContent = '';
     var msg = document.createElement('span');
     if (u) {
-      msg.textContent = 'المزامنة شغالة ✓ · ' + u;
+      msg.textContent = 'المزامنة شغالة ✓';
       bar.appendChild(msg);
       var out = document.createElement('button');
       out.type = 'button';
-      out.textContent = 'خروج';
+      out.textContent = 'خروج (' + u + ')';
       out.style.cssText = 'border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:999px;padding:2px 10px;font:12px inherit;cursor:pointer';
       out.onclick = function () { if (auth) auth.signOut(); };
       bar.appendChild(out);
