@@ -54,12 +54,34 @@
     chip.onclick = onClick || null;
     if (chipTimer) clearTimeout(chipTimer);
     if (persist) return;
-    chipTimer = setTimeout(function () { accountChip(); }, 2600);
+    chipTimer = setTimeout(function () { chip.style.opacity = '0'; }, 2600);
   }
-  function accountChip() {
+  function cardAuth() {
+    if (!document.body) return;
+    var all = document.querySelectorAll('button, a'), anchor = null;
+    for (var i = 0; i < all.length; i++) {
+      var t = String(all[i].textContent || '').replace(/\s+/g, ' ').trim();
+      if (t.indexOf('دخول') === 0 && t.length < 12 && all[i].id !== 'syncCardBtn') { anchor = all[i]; break; }
+    }
+    var btn = document.getElementById('syncCardBtn');
+    if (!anchor) { if (btn) btn.remove(); return; }
     var u = auth && auth.currentUser ? String(auth.currentUser.email || '') : '';
-    if (u) ui('خروج (' + u + ')', function () { if (auth) auth.signOut(); }, true);
-    else ui('سجّل دخول بجوجل', function () { signIn(); }, true);
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.id = 'syncCardBtn';
+      btn.type = 'button';
+      btn.setAttribute('dir', 'rtl');
+      btn.style.cssText = 'display:block;width:100%;margin-top:10px;padding:8px 12px;border:1px solid rgba(0,0,0,.12);background:#f1f5f5;color:#33484c;border-radius:10px;font:13px/1.5 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;cursor:pointer';
+    }
+    btn.textContent = u ? ('خروج (' + u + ')') : 'سجّل دخول بجوجل';
+    btn.onclick = function () { if (!auth) return; if (auth.currentUser) auth.signOut(); else signIn(); };
+    if (anchor.parentNode && btn.previousElementSibling !== anchor) anchor.parentNode.insertBefore(btn, anchor.nextSibling);
+  }
+  function watchCard() {
+    try {
+      var mo = new MutationObserver(function () { clearTimeout(watchCard.t); watchCard.t = setTimeout(cardAuth, 150); });
+      mo.observe(document.body, { childList: true, subtree: true });
+    } catch (e) {}
   }
 
   function addRefreshButton() {
@@ -199,7 +221,8 @@
       try { purgeLocal(); } catch (e) {}
       try { hashDel(); } catch (e) {}
       addRefreshButton();
-      accountChip();
+      cardAuth(); watchCard();
+      setTimeout(cardAuth, 800); setTimeout(cardAuth, 2500);
       delNotice();
       refreshNotice();
       firebase.initializeApp(CFG.fb);
@@ -212,7 +235,7 @@
           if (u && em === ADMIN) { start(); ui('المزامنة شغالة ✓'); }
           else { stop(); if (u) ui('الحساب ده مش صاحب البرنامج'); }
         } catch (e) {}
-        accountChip();
+        cardAuth();
       });
     } catch (e) {}
   }
