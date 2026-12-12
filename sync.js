@@ -136,7 +136,9 @@
         if (!raw || rat <= getN(LS_AT)) return;
         var remote = {};
         try { remote = JSON.parse(raw) || {}; } catch (e) { return; }
-        if (first && getN(LS_AT) === 0 && collect().size > 0) { ask(remote, rat, raw); return; }
+        var loc = collect();
+        if (loc.size > 0 && raw.length < loc.size * 0.5) { setS(LS_SENT, ''); push(true); return; }
+        if (first && getN(LS_AT) === 0 && loc.size > 0) { ask(remote, rat, raw); return; }
         apply(remote); setN(LS_AT, rat); setS(LS_SENT, raw);
         if (busy()) ui('فيه تحديث من جهاز تاني — اضغط هنا', true, function () { location.reload(); });
         else { ui('جاري تحديث البيانات…'); setTimeout(function () { location.reload(); }, 500); }
