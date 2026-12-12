@@ -1,0 +1,191 @@
+/* مزامنة بين الموبايل والكمبيوتر — بتشتغل بعد تسجيل الدخول بحساب صاحب البرنامج.
+   البيانات بتفضل محفوظة على الجهاز، وبتتنسخ في مكان مشترك مربوط بحسابه.
+   تصميم وتطوير: محمد طه · جميع الحقوق محفوظة */
+(function () {
+  var CFG = window.APP_SYNC || {};
+  if (!CFG.col || !window.firebase) return;
+  var COL = CFG.col, DOC = CFG.doc || 'main', PREFIX = CFG.prefix || '', KEYS = CFG.keys || [];
+  var MAXLEN = CFG.maxLen || 300000, ADMIN = String(CFG.admin || '').toLowerCase();
+  var LS_DEV = 'appsync.dev';
+  var LS_AT = 'appsync.' + COL + '.at';
+  var LS_SENT = 'appsync.' + COL + '.sent';
+  var LS_BOOT = 'appsync.' + COL + '.boot';
+  var db = null, auth = null, unsub = null, applying = false, wTimer = null, pushing = false, pending = false, panel = null, chip = null, chipTimer = null, refreshBtn = null;
+
+  function dev() {
+    var d = '';
+    try { d = localStorage.getItem(LS_DEV) || ''; } catch (e) {}
+    if (!d) { d = 'd' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); try { localStorage.setItem(LS_DEV, d); } catch (e) {} }
+    return d;
+  }
+  function getN(k) { try { var v = localStorage.getItem(k); return v === null ? 0 : Number(v) || 0; } catch (e) { return 0; } }
+  function setN(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
+  function getS(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function setS(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function stamp() {
+    var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+  }
+
+  function collect() {
+    var out = {}, n = 0;
+    for (var i = 0; i < KEYS.length; i++) {
+      var k = KEYS[i], raw = null;
+      try { raw = localStorage.getItem(PREFIX + k); } catch (e) {}
+      if (raw === null || raw.length > MAXLEN) continue;
+      out[k] = raw; n += raw.length;
+    }
+    return { data: out, size: n };
+  }
+  function localSize() { return JSON.stringify(collect().data).length; }
+
+  function ui(msg, onClick) {
+    if (!document.body) return;
+    if (!chip) {
+      chip = document.createElement('div');
+      chip.setAttribute('dir', 'rtl');
+      chip.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:2147483000;font:12px/1.6 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:rgba(28,34,38,.86);color:#fff;padding:5px 11px;border-radius:999px;transition:opacity .25s;box-shadow:0 2px 8px rgba(0,0,0,.18);max-width:72vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+      document.body.appendChild(chip);
+    }
+    chip.textContent = msg;
+    chip.style.opacity = '1';
+    chip.style.pointerEvents = onClick ? 'auto' : 'none';
+    chip.style.cursor = onClick ? 'pointer' : 'default';
+    chip.onclick = onClick || null;
+    if (chipTimer) clearTimeout(chipTimer);
+    chipTimer = setTimeout(function () { chip.style.opacity = '0'; }, 2600);
+  }
+
+  function addRefreshButton() {
+    if (refreshBtn || !document.body) return;
+    refreshBtn = document.createElement('button');
+    refreshBtn.type = 'button';
+    refreshBtn.setAttribute('dir', 'rtl');
+    refreshBtn.textContent = '🔄 تحديث';
+    refreshBtn.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:2147483000;font:12px/1.6 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#fff;color:#1f262a;border:1px solid rgba(0,0,0,.16);padding:6px 12px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer';
+    refreshBtn.onclick = function () {
+      if (!navigator.onLine) { ui('مفيش إنترنت دلوقتي'); return; }
+      if (!auth || !auth.currentUser) { ui('مش مسجل دخول — بيفتح تسجيل الدخول…'); signIn(); return; }
+      try { sessionStorage.setItem('appsync.refreshed', '1'); } catch (e) {}
+      try { if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }); } catch (e) {}
+      ui('بيحدّث…');
+      setTimeout(function () { location.reload(); }, 350);
+    };
+    document.body.appendChild(refreshBtn);
+  }
+  function refreshNotice() {
+    var f = '';
+    try { f = sessionStorage.getItem('appsync.refreshed') || ''; } catch (e) {}
+    if (!f) return;
+    try { sessionStorage.removeItem('appsync.refreshed'); } catch (e) {}
+    var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    setTimeout(function () { ui('تم التحديث ' + p(d.getHours()) + ':' + p(d.getMinutes())); }, 700);
+  }
+
+  function push() {
+    if (!db || !auth || !auth.currentUser) return;
+    if (pushing) { pending = true; return; }
+    var c = collect();
+    if (c.size === 0) return;
+    var raw = JSON.stringify(c.data);
+    if (raw === getS(LS_SENT)) return;
+    pushing = true;
+    var at = Date.now();
+    db.collection(COL).doc(DOC).set({ at: at, dev: dev(), data: raw })
+      .then(function () {
+        setN(LS_AT, at); setS(LS_SENT, raw); pushing = false;
+        if (pending) { pending = false; push(); }
+      })
+      .catch(function () {
+        pushing = false;
+        ui('مش قادر يحفظ دلوقتي — هيحاول تاني');
+        setTimeout(push, 20000);
+      });
+  }
+
+  function apply(remote) {
+    applying = true;
+    for (var k in remote) {
+      if (!Object.prototype.hasOwnProperty.call(remote, k)) continue;
+      if (KEYS.indexOf(k) < 0) continue;
+      var v = remote[k];
+      if (typeof v !== 'string') continue;
+      try { if (localStorage.getItem(PREFIX + k) !== v) localStorage.setItem(PREFIX + k, v); } catch (e) {}
+    }
+    applying = false;
+  }
+
+  function backupLocal() {
+    try {
+      var raw = JSON.stringify(collect().data);
+      if (!raw || raw === '{}') return;
+      localStorage.setItem('appsync.' + COL + '.backup.' + stamp(), raw);
+      localStorage.setItem('appsync.' + COL + '.backup', raw);
+    } catch (e) {}
+  }
+
+  function start() {
+    if (unsub) return;
+    unsub = db.collection(COL).doc(DOC).onSnapshot(function (snap) {
+      if (!snap.exists) { if (collect().size > 0) push(); return; }
+      var d = snap.data() || {};
+      var rat = Number(d.at || 0), raw = String(d.data || '');
+      if (!raw || rat <= getN(LS_AT)) return;
+      if (String(d.dev || '') === dev()) { setN(LS_AT, rat); setS(LS_SENT, raw); return; }
+      var remote = {};
+      try { remote = JSON.parse(raw) || {}; } catch (e) { return; }
+      var loc = localSize();
+      /* never let a much smaller cloud copy replace this device's data */
+      if (loc > 200 && raw.length < loc * 0.5) { setS(LS_SENT, ''); push(); ui('النسخة السحابية أصغر من بياناتك — بياناتك اترفعت'); return; }
+      backupLocal();
+      apply(remote); setN(LS_AT, rat); setS(LS_SENT, raw);
+      if (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
+        ui('فيه تحديث من جهاز تاني — اضغط هنا', function () { location.reload(); });
+      } else {
+        ui('جاري تحديث البيانات…');
+        setTimeout(function () { location.reload(); }, 500);
+      }
+    }, function () {});
+  }
+  function stop() { if (unsub) { unsub(); unsub = null; } }
+
+  function signIn() {
+    if (!auth) return;
+    var p = new firebase.auth.GoogleAuthProvider();
+    p.setCustomParameters({ prompt: 'select_account' });
+    auth.signInWithPopup(p).catch(function () { ui('تعذر الدخول — جرّب تاني', signIn); });
+  }
+
+  function boot() {
+    try {
+      addRefreshButton();
+      refreshNotice();
+      firebase.initializeApp(CFG.fb);
+      db = firebase.firestore();
+      auth = firebase.auth();
+      try { db.enablePersistence({ synchronizeTabs: true }).catch(function () {}); } catch (e) {}
+      auth.onAuthStateChanged(function (u) {
+        var em = u ? String(u.email || '').toLowerCase() : '';
+        if (u && em === ADMIN) { start(); ui('المزامنة شغالة ✓'); }
+        else { stop(); ui('مزامنة الأجهزة — سجّل دخول بجوجل', signIn); }
+      });
+    } catch (e) {}
+  }
+
+  try {
+    var orig = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      orig.call(this, k, v);
+      try {
+        if (this !== window.localStorage || applying) return;
+        if (String(k).indexOf(PREFIX) !== 0) return;
+        if (KEYS.indexOf(String(k).slice(PREFIX.length)) < 0) return;
+        clearTimeout(wTimer);
+        wTimer = setTimeout(push, 1200);
+      } catch (e) {}
+    };
+  } catch (e) {}
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();

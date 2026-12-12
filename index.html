@@ -1591,11 +1591,13 @@ renderAll();
 /* installable app: service worker */
 if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){ window.addEventListener('load', function(){ try{ navigator.serviceWorker.register('sw.js'); }catch(e){} }); }
 </script>
+<script src="firebase-app-compat.js"></script>
+<script src="firebase-auth-compat.js"></script>
+<script src="firebase-firestore-compat.js"></script>
 <script>
-/* مزامنة بين الموبايل والكمبيوتر */
-window.APP_SYNC={"base":"https://firestore.googleapis.com/v1/projects/endoscopy-booking-b0297/databases/(default)/documents","key":"AIzaSyAb68KhHL0AaAPY4fGfoqEsBQtH8gg9lHI","col":"fiwgw7e2kj2bf6fwpk","doc":"main","keys":["ercp-log-v1"],"pollMs":30000};
+/* مزامنة بين الموبايل والكمبيوتر — بعد تسجيل الدخول بحساب صاحب البرنامج */
+window.APP_SYNC={"col":"fiwgw7e2kj2bf6fwpk","keys":["ercp-log-v1"],"doc":"main","admin":"mohamedtaha21292@gmail.com","fb":{"apiKey":"AIzaSyAb68KhHL0AaAPY4fGfoqEsBQtH8gg9lHI","authDomain":"endoscopy-booking-b0297.firebaseapp.com","projectId":"endoscopy-booking-b0297","appId":"1:996959193080:web:c274a25f1599c63db8f80d"},"prefix":""};
 </script>
-<script src="sync.js?v=20261212a"></script>
-<script src="refresh.js?v=20261212a"></script>
+<script src="sync2.js?v=20261212a"></script>
 </body>
 </html>
