@@ -39,7 +39,7 @@
   }
   function localSize() { return JSON.stringify(collect().data).length; }
 
-  function ui(msg, onClick) {
+  function ui(msg, onClick, persist) {
     if (!document.body) return;
     if (!chip) {
       chip = document.createElement('div');
@@ -53,133 +53,13 @@
     chip.style.cursor = onClick ? 'pointer' : 'default';
     chip.onclick = onClick || null;
     if (chipTimer) clearTimeout(chipTimer);
-    chipTimer = setTimeout(function () { chip.style.opacity = '0'; }, 2600);
+    if (persist) return;
+    chipTimer = setTimeout(function () { accountChip(); }, 2600);
   }
-
-  function authBar() {
-    if (!document.body) return;
-    var bar = document.getElementById('syncBar');
-    if (!bar) {
-      bar = document.createElement('div');
-      bar.id = 'syncBar';
-      bar.setAttribute('dir', 'rtl');
-      bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2147483002;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:6px 10px;background:rgba(23,32,36,.96);color:#fff;font:12px/1.5 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;box-shadow:0 1px 6px rgba(0,0,0,.25)';
-      document.body.appendChild(bar);
-      document.body.style.paddingTop = '34px';
-    }
+  function accountChip() {
     var u = auth && auth.currentUser ? String(auth.currentUser.email || '') : '';
-    bar.textContent = '';
-    var msg = document.createElement('span');
-    if (u) {
-      msg.textContent = 'المزامنة شغالة ✓';
-      bar.appendChild(msg);
-      var out = document.createElement('button');
-      out.type = 'button';
-      out.textContent = 'خروج (' + u + ')';
-      out.style.cssText = 'border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:999px;padding:2px 10px;font:12px inherit;cursor:pointer';
-      out.onclick = function () { if (auth) auth.signOut(); };
-      bar.appendChild(out);
-    } else {
-      msg.textContent = 'بياناتك على حسابك:';
-      bar.appendChild(msg);
-      var inn = document.createElement('button');
-      inn.type = 'button';
-      inn.textContent = 'سجّل دخول بجوجل';
-      inn.style.cssText = 'border:0;background:#0c7a6b;color:#fff;border-radius:999px;padding:3px 12px;font:12px inherit;cursor:pointer';
-      inn.onclick = function () { signIn(); };
-      bar.appendChild(inn);
-    }
-  }
-
-
-  /* #del=<exact name>: remove matching records once, then strip the hash (harmless when nothing matches) */
-  function normName(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase(); }
-  function isTarget(o, t) {
-    if (!o || typeof o !== 'object') return false;
-    var f = ['name', 'pt', 'patient', 'staffName', 'staff', 'title'];
-    for (var i = 0; i < f.length; i++) { if (normName(o[f[i]]) === t) return true; }
-    return false;
-  }
-  function cleanNode(node, t) {
-    var removed = 0;
-    if (Array.isArray(node)) {
-      var out = [];
-      for (var i = 0; i < node.length; i++) {
-        var it = node[i];
-        if (typeof it === 'string' ? (normName(it) === t) : isTarget(it, t)) { removed++; continue; }
-        var r = cleanNode(it, t);
-        removed += r.removed;
-        out.push(r.value);
-      }
-      return { value: out, removed: removed };
-    }
-    if (node && typeof node === 'object') {
-      var o2 = {};
-      for (var k in node) {
-        if (!Object.prototype.hasOwnProperty.call(node, k)) continue;
-        var r2 = cleanNode(node[k], t);
-        removed += r2.removed;
-        o2[k] = r2.value;
-      }
-      return { value: o2, removed: removed };
-    }
-    return { value: node, removed: 0 };
-  }
-
-  function purgeLocal() {
-    var list = CFG.purge || [], total = 0;
-    if (!list.length) return 0;
-    for (var i = 0; i < KEYS.length; i++) {
-      var key = PREFIX + KEYS[i], val = null;
-      try { val = localStorage.getItem(key); } catch (e) {}
-      if (!val) continue;
-      var obj = null;
-      try { obj = JSON.parse(val); } catch (e) { continue; }
-      var rem = 0;
-      for (var j = 0; j < list.length; j++) {
-        var r = cleanNode(obj, normName(list[j]));
-        obj = r.value; rem += r.removed;
-      }
-      if (rem) { total += rem; try { localStorage.setItem(key, JSON.stringify(obj)); } catch (e) {} }
-    }
-    return total;
-  }
-
-  function hashDel() {
-    var h = String(location.hash || '');
-    if (h.indexOf('#del=') !== 0) return;
-    var raw = h.slice(5), name = '';
-    try { name = decodeURIComponent(raw); } catch (e) { name = raw; }
-    var t = normName(name);
-    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
-    if (!t) return;
-    var removed = 0;
-    for (var i = 0; i < KEYS.length; i++) {
-      var key = PREFIX + KEYS[i], val = null;
-      try { val = localStorage.getItem(key); } catch (e) {}
-      if (!val) continue;
-      var obj = null;
-      try { obj = JSON.parse(val); } catch (e) { continue; }
-      var res = cleanNode(obj, t);
-      if (res.removed) {
-        removed += res.removed;
-        try { localStorage.setItem(key, JSON.stringify(res.value)); } catch (e) {}
-      }
-    }
-    var msg = removed ? ('اتشال ' + removed + ' سجل') : 'مفيش سجل بالاسم ده';
-    try { sessionStorage.setItem('appsync.delmsg', msg); } catch (e) {}
-    ui(msg);
-    if (removed) {
-      setTimeout(function () { try { push(); } catch (e) {} }, 200);
-      setTimeout(function () { try { location.reload(); } catch (e) {} }, 3200);
-    }
-  }
-  function delNotice() {
-    var m = '';
-    try { m = sessionStorage.getItem('appsync.delmsg') || ''; } catch (e) {}
-    if (!m) return;
-    try { sessionStorage.removeItem('appsync.delmsg'); } catch (e) {}
-    setTimeout(function () { ui(m); }, 600);
+    if (u) ui('خروج (' + u + ')', function () { if (auth) auth.signOut(); }, true);
+    else ui('سجّل دخول بجوجل', function () { signIn(); }, true);
   }
 
   function addRefreshButton() {
@@ -319,7 +199,7 @@
       try { purgeLocal(); } catch (e) {}
       try { hashDel(); } catch (e) {}
       addRefreshButton();
-      authBar();
+      accountChip();
       delNotice();
       refreshNotice();
       firebase.initializeApp(CFG.fb);
@@ -327,10 +207,12 @@
       auth = firebase.auth();
       try { db.enablePersistence({ synchronizeTabs: true }).catch(function () {}); } catch (e) {}
       auth.onAuthStateChanged(function (u) {
-        var em = u ? String(u.email || '').toLowerCase() : '';
-        if (u && em === ADMIN) { start(); ui('المزامنة شغالة ✓'); }
-        else { stop(); if (u) ui('الحساب ده مش صاحب البرنامج'); }
-        authBar();
+        try {
+          var em = u ? String(u.email || '').toLowerCase() : '';
+          if (u && em === ADMIN) { start(); ui('المزامنة شغالة ✓'); }
+          else { stop(); if (u) ui('الحساب ده مش صاحب البرنامج'); }
+        } catch (e) {}
+        accountChip();
       });
     } catch (e) {}
   }
