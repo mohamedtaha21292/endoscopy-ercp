@@ -1568,9 +1568,11 @@ renderAll();
 
 /* ---------- auto-update: pull a newer build without reinstalling ---------- */
 (function(){
-  const BUILD = '2026-12-10-21';
+  const BUILD = '2026-12-24-a';
   window.APP_BUILD = BUILD;
   function check(){
+    /* رجوع من صفحة تسجيل الدخول: الرابط فيه باراميترات فايربيز — متعملش reload يضيعها */
+    if(/[?&](apiKey|authType|mode)=/.test(location.search)) return;
     const url = location.pathname + '?_=' + Date.now();
     fetch(url, {cache:'no-store'}).then(r=>r.ok?r.text():null).then(t=>{
       if(!t) return;
@@ -1601,6 +1603,6 @@ if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){ windo
 /* مزامنة بين الموبايل والكمبيوتر — بعد تسجيل الدخول بحساب صاحب البرنامج */
 window.APP_SYNC={"col":"fiwgw7e2kj2bf6fwpk","keys":["ercp-log-v1"],"doc":"main","admin":"mohamedtaha21292@gmail.com","fb":{"apiKey":"AIzaSyAb68KhHL0AaAPY4fGfoqEsBQtH8gg9lHI","authDomain":"endoscopy-booking-b0297.firebaseapp.com","projectId":"endoscopy-booking-b0297","appId":"1:996959193080:web:c274a25f1599c63db8f80d"},"prefix":""};
 </script>
-<script src="sync2.js?v=20261212i"></script>
+<script src="sync2.js?v=20261224a"></script>
 </body>
 </html>

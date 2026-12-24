@@ -210,11 +210,25 @@
   }
   function stop() { if (unsub) { unsub(); unsub = null; } }
 
+  /* تسجيل الدخول بالتحويل (redirect) — بيوديك صفحة جوجل في نفس التاب ومحتاجش popup.
+     قبل كده كان signInWithPopup، وكروم على الكمبيوتر بيمنع النافذة فمفيش حاجة بتفتح خالص. */
+  var SS_REDIR = 'appsync.' + COL + '.redirect';
+  function setRedirectFlag(v) { try { if (v) sessionStorage.setItem(SS_REDIR, '1'); else sessionStorage.removeItem(SS_REDIR); } catch (e) {} }
+  function getRedirectFlag() { try { return sessionStorage.getItem(SS_REDIR) === '1'; } catch (e) { return false; } }
+
   function signIn() {
     if (!auth) return;
     var p = new firebase.auth.GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
-    auth.signInWithPopup(p).catch(function () { ui('تعذر الدخول — جرّب تاني', signIn); });
+    setRedirectFlag(true);
+    ui('بيفتح صفحة تسجيل الدخول…');
+    var go = function () {
+      return auth.signInWithRedirect(p).catch(function () {
+        setRedirectFlag(false);
+        ui('تعذر فتح تسجيل الدخول — اضغط هنا وجرّب تاني', signIn);
+      });
+    };
+    try { auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).then(go, go); } catch (e) { go(); }
   }
 
   function boot() {
@@ -238,6 +252,29 @@
         } catch (e) {}
         cardAuth();
       });
+      /* بعد الرجوع من صفحة جوجل: نقرأ نتيجة التحويل ونكمل المزامنة */
+      try {
+        auth.getRedirectResult().then(function (res) {
+          var wasRedirect = getRedirectFlag();
+          setRedirectFlag(false);
+          var u = res && res.user;
+          if (u) {
+            var em2 = String(u.email || '').toLowerCase();
+            ui(em2 === ADMIN ? 'تم تسجيل الدخول ✓' : 'الحساب ده مش صاحب البرنامج');
+          } else if (wasRedirect) {
+            ui('الدخول ما كملش — اضغط هنا وجرّب تاني', signIn);
+          }
+        }).catch(function (e) {
+          var wasRedirect = getRedirectFlag();
+          setRedirectFlag(false);
+          var c = String((e && e.code) || '');
+          if (c === 'auth/unauthorized-domain' || c === 'auth/operation-not-supported-in-this-environment' || c === 'auth/web-storage-unsupported' || c === 'auth/popup-blocked') {
+            ui('المتصفح ده مش مسموح له بالدخول — جرّب من تاب كروم عادي', signIn);
+          } else if (wasRedirect) {
+            ui('تعذر الدخول — اضغط هنا وجرّب تاني', signIn);
+          }
+        });
+      } catch (e) {}
     } catch (e) {}
   }
 
