@@ -609,6 +609,26 @@ details.steps div{margin-top:8px;font-size:13.5px;line-height:1.8}
 
 
 @media print{ .screen:not(.on){display:none!important} .credit{display:none} }
+@page alerts{size:A4;margin:14mm}
+@media print{
+  body.printing-alerts{page:alerts;background:#fff!important;color:#000!important;max-width:none!important;margin:0!important;padding:0!important}
+  body.printing-alerts .screen:not(#s-alerts){display:none!important}
+  body.printing-alerts #s-alerts{display:block!important;background:#fff!important;color:#000!important;margin:0!important;padding:0!important}
+  body.printing-alerts #s-alerts .topbar{display:flex!important;background:#fff!important;border:0!important;border-radius:0!important;box-shadow:none!important;margin:0 0 10mm!important;padding:0 0 3mm!important}
+  body.printing-alerts #s-alerts .topbar button{display:none!important}
+  body.printing-alerts #s-alerts .tt,
+  body.printing-alerts #s-alerts .tt small{color:#000!important}
+  body.printing-alerts #s-alerts .panel{background:#fff!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important}
+  body.printing-alerts #s-alerts #alertList,
+  body.printing-alerts #s-alerts #alertList *{color:#000!important;box-shadow:none!important;text-shadow:none!important}
+  body.printing-alerts #s-alerts .alertrow{background:#fff!important;border-color:#bbb!important;break-inside:avoid;page-break-inside:avoid}
+  body.printing-alerts #s-alerts .chip{background:#fff!important;border:1px solid #777!important;color:#000!important}
+  body.printing-alerts .credit,
+  body.printing-alerts .tabs,
+  body.printing-alerts .toolbar,
+  body.printing-alerts .toast,
+  body.printing-alerts .modal{display:none!important}
+}
 </style>
 </head>
 <body>
@@ -666,6 +686,7 @@ details.steps div{margin-top:8px;font-size:13.5px;line-height:1.8}
 <div class="screen" id="s-alerts">
   <div class="topbar">
     <button class="icobtn" data-go="home">‹ رجوع</button>
+    <button class="icobtn print-btn" id="printAlerts" type="button" onclick="printAlerts()">🖨️ طباعة</button>
     <div class="tt">التنبيهات<small id="alertCount">—</small></div>
   </div>
   <div class="panel" style="padding:4px 16px"><div id="alertList"></div></div>
@@ -1002,6 +1023,12 @@ function renderAlerts(){
   if(near) parts.push(fmt(near)+' قريب الانتهاء');
   const c = $('#alertCount');
   if(c) c.textContent = parts.length ? parts.join(' · ') : 'كله سليم';
+}
+
+function printAlerts(){
+  document.body.classList.add('printing-alerts');
+  window.addEventListener('afterprint', ()=>document.body.classList.remove('printing-alerts'), {once:true});
+  window.print();
 }
 
 /* ---------- KPI detail screens ---------- */
