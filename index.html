@@ -449,6 +449,7 @@ body{font-size:17px;line-height:1.6}
 .alertrow:first-child{border-top:0}
 .alertrow .nm{flex:1;min-width:130px;font-weight:800;color:var(--dark);font-size:16px}
 .chip{font-size:12.5px;padding:4px 10px;border-radius:20px}
+.chip.qty{background:#EAF3F1;color:#0B3B39;border:1px solid #B8D5D2;font-weight:800}
 
 /* store */
 .newitem{width:100%;background:#fff;color:var(--petrol);border:2px solid var(--petrol);border-radius:14px;
@@ -1021,7 +1022,8 @@ function renderAlerts(){
     if(st.key==='exp' || st.key==='near'){
       rows.push(`<div class="alertrow"><span class="nm">${it.ar}</span>
         ${st.key==='exp'?`<span class="chip exp">منتهي · صلاحية ${dmy(it.exp)}</span>`:''}
-        ${st.key==='near'?`<span class="chip near">${st.label} · صلاحية ${dmy(it.exp)}</span>`:''}</div>`);
+        ${st.key==='near'?`<span class="chip near">${st.label} · صلاحية ${dmy(it.exp)}</span>`:''}
+        <span class="chip qty">الكمية: ${fmt(balanceOf(it))}</span></div>`);
     }
   });
   box.innerHTML = rows.length ? rows.join('') :
@@ -1046,8 +1048,8 @@ function alertsCardData(){
   const rows = [];
   S.items.forEach(it=>{
     const st = expState(it);
-    if(st.key==='exp') rows.push({name: it.ar, label: 'منتهي · صلاحية '+dmy(it.exp), kind: 'exp'});
-    else if(st.key==='near') rows.push({name: it.ar, label: st.label+' · صلاحية '+dmy(it.exp), kind: 'near'});
+    if(st.key==='exp') rows.push({name: it.ar, label: 'منتهي · صلاحية '+dmy(it.exp), quantity: fmt(balanceOf(it)), kind: 'exp'});
+    else if(st.key==='near') rows.push({name: it.ar, label: st.label+' · صلاحية '+dmy(it.exp), quantity: fmt(balanceOf(it)), kind: 'near'});
   });
   return rows;
 }
@@ -1083,7 +1085,7 @@ function cardImage(src){
   });
 }
 let CARD_CACHE = {sig:'', blob:null};
-function alertsCardSig(rows){ return rows.map(r=>r.name+'|'+r.label).join('~'); }
+function alertsCardSig(rows){ return rows.map(r=>r.name+'|'+r.label+'|'+r.quantity).join('~'); }
 async function prewarmAlertsCard(){
   try{
     const rows = alertsCardData();
@@ -1107,10 +1109,14 @@ async function buildAlertsCardBlob(rowsIn){
   const boxes = rows.map(r=>{
     measure.font = cardFont(30,true);
     const chipW = Math.ceil(measure.measureText(r.label).width) + 44;
+    const qtyLabel = 'الكمية: '+r.quantity;
+    measure.font = cardFont(24,true);
+    const qtyW = Math.ceil(measure.measureText(qtyLabel).width) + 36;
+    const leftW = Math.max(chipW, qtyW);
     measure.font = cardFont(36,true);
-    const nameMax = W - PAD*2 - 26 - chipW - 26 - 26;
+    const nameMax = W - PAD*2 - 26 - leftW - 26 - 26;
     const lines = cardWrap(measure, r.name, nameMax);
-    return {r, chipW, lines, h: Math.max(104, 42 + lines.length*46)};
+    return {r, chipW, qtyW, qtyLabel, leftW, lines, h: Math.max(132, 42 + lines.length*46)};
   });
   const contentH = boxes.reduce((t,b)=>t + b.h, 0);
   const emptyH = boxes.length ? 0 : 104;
@@ -1177,12 +1183,18 @@ async function buildAlertsCardBlob(rowsIn){
     ctx.fillStyle = '#FFFFFF'; cardRound(ctx,PAD,y,W-PAD*2,h,20); ctx.fill();
     ctx.strokeStyle = '#A9CFCB'; ctx.lineWidth = 2; ctx.stroke();
 
-    const chipH = 58, cx = PAD + 26, cy = y + (h-chipH)/2;
+    const chipH = 50, cx = PAD + 26, cy = y + 15;
     ctx.fillStyle = b.r.kind==='exp' ? '#FBE0DE' : '#FDF0D2';
     cardRound(ctx,cx,cy,b.chipW,chipH,14); ctx.fill();
     ctx.fillStyle = b.r.kind==='exp' ? '#A31B12' : '#8A5A00';
-    ctx.font = cardFont(30,true); ctx.textAlign = 'center';
-    ctx.fillText(b.r.label, cx + b.chipW/2, cy + chipH/2 + 11);
+    ctx.font = cardFont(28,true); ctx.textAlign = 'center';
+    ctx.fillText(b.r.label, cx + b.chipW/2, cy + chipH/2 + 10);
+
+    const qtyH = 40, qtyY = y + h - qtyH - 12;
+    ctx.fillStyle = '#EAF3F1'; cardRound(ctx,cx,qtyY,b.qtyW,qtyH,12); ctx.fill();
+    ctx.strokeStyle = '#B8D5D2'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#0B3B39'; ctx.font = cardFont(24,true); ctx.textAlign = 'center';
+    ctx.fillText(b.qtyLabel, cx + b.qtyW/2, qtyY + qtyH/2 + 8);
 
     ctx.textAlign = 'right';
     ctx.fillStyle = '#0E4C4A'; ctx.font = cardFont(36,true);
