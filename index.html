@@ -631,6 +631,13 @@ details.steps div{margin-top:8px;font-size:13.5px;line-height:1.8}
   body.printing-alerts .toast,
   body.printing-alerts .modal{display:none!important}
 }
+
+/* شريط صفحة التنبيهات: تلات أزرار + العنوان على الموبايل */
+@media (max-width:430px){
+  #s-alerts .topbar{flex-wrap:wrap;gap:6px;padding:8px}
+  #s-alerts .topbar .tt{order:-1;flex:1 0 100%;font-size:14px}
+  #s-alerts .topbar .icobtn{flex:1;padding:8px 6px;font-size:12.5px}
+}
 </style>
 </head>
 <body>
@@ -689,6 +696,7 @@ details.steps div{margin-top:8px;font-size:13.5px;line-height:1.8}
   <div class="topbar">
     <button class="icobtn" data-go="home">‹ رجوع</button>
     <button class="icobtn print-btn" id="printAlerts" type="button" onclick="printAlerts()">🖨️ طباعة</button>
+    <button class="icobtn print-btn" id="waAlerts" type="button" onclick="shareAlertsCard()">📤 كارت واتساب</button>
     <div class="tt">التنبيهات<small id="alertCount">—</small></div>
   </div>
   <div class="panel" style="padding:4px 16px"><div id="alertList"></div></div>
@@ -1025,12 +1033,187 @@ function renderAlerts(){
   if(near) parts.push(fmt(near)+' قريب الانتهاء');
   const c = $('#alertCount');
   if(c) c.textContent = parts.length ? parts.join(' · ') : 'كله سليم';
+  prewarmAlertsCard();
 }
 
 function printAlerts(){
   document.body.classList.add('printing-alerts');
   window.addEventListener('afterprint', ()=>document.body.classList.remove('printing-alerts'), {once:true});
   window.print();
+}
+
+/* ---------- كارت واتساب للتنبيهات ---------- */
+function alertsCardData(){
+  const rows = [];
+  S.items.forEach(it=>{
+    const st = expState(it);
+    if(st.key==='exp') rows.push({name: it.ar, label: 'منتهي', kind: 'exp'});
+    else if(st.key==='near') rows.push({name: it.ar, label: st.label, kind: 'near'});
+  });
+  return rows;
+}
+function cardFont(px, bold){
+  return (bold ? '700 ' : '400 ') + px + 'px "Segoe UI",Tahoma,"Noto Naskh Arabic","Noto Kufi Arabic",Arial,sans-serif';
+}
+function cardRound(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+function cardWrap(ctx,text,maxW){
+  const words = String(text||'').split(/\s+/).filter(Boolean);
+  const lines = []; let line = '';
+  words.forEach(w=>{
+    const test = line ? line+' '+w : w;
+    if(line && ctx.measureText(test).width > maxW){ lines.push(line); line = w; }
+    else line = test;
+  });
+  if(line) lines.push(line);
+  return lines.length ? lines : [''];
+}
+function cardImage(src){
+  return new Promise(res=>{
+    const im = new Image();
+    im.onload = ()=>res(im);
+    im.onerror = ()=>res(null);
+    im.src = src;
+  });
+}
+let CARD_CACHE = {sig:'', blob:null};
+function alertsCardSig(rows){ return rows.map(r=>r.name+'|'+r.label).join('~'); }
+async function prewarmAlertsCard(){
+  try{
+    const rows = alertsCardData();
+    const sig = alertsCardSig(rows);
+    if(CARD_CACHE.sig === sig && CARD_CACHE.blob) return;
+    const blob = await buildAlertsCardBlob(rows);
+    if(blob) CARD_CACHE = {sig, blob};
+  }catch(e){}
+}
+async function buildAlertsCardBlob(rowsIn){
+  const rows = rowsIn || alertsCardData();
+  const logo = await cardImage('icon-192.png');
+  try{ if(document.fonts && document.fonts.ready) await document.fonts.ready; }catch(e){}
+
+  const W = 1080, PAD = 52, ROWGAP = 16, HEAD = 232, TITLE = 196;
+  const cv = document.createElement('canvas');
+  const measure = cv.getContext('2d');
+  measure.direction = 'rtl';
+
+  /* قياس الصفوف الأول عشان الكارت يطول مع عدد الأصناف */
+  const boxes = rows.map(r=>{
+    measure.font = cardFont(30,true);
+    const chipW = Math.ceil(measure.measureText(r.label).width) + 44;
+    measure.font = cardFont(36,true);
+    const nameMax = W - PAD*2 - 26 - chipW - 26 - 26;
+    const lines = cardWrap(measure, r.name, nameMax);
+    return {r, chipW, lines, h: Math.max(104, 42 + lines.length*46)};
+  });
+  const rowsH = boxes.reduce((t,b)=>t + b.h + ROWGAP, 0);
+  const emptyH = boxes.length ? 0 : 104;
+  const H = HEAD + TITLE + emptyH + rowsH + PAD;
+
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  ctx.direction = 'rtl';
+  ctx.textBaseline = 'alphabetic';
+
+  /* الخلفية والهيدر */
+  ctx.fillStyle = '#F1F6F5'; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle = '#0E4C4A'; ctx.fillRect(0,0,W,HEAD);
+  ctx.fillStyle = '#116B66'; ctx.fillRect(0,HEAD-8,W,8);
+
+  /* اللوجو */
+  const lg = 136, lx = W - PAD - lg, ly = 48;
+  ctx.fillStyle = '#FFFFFF'; cardRound(ctx,lx,ly,lg,lg,26); ctx.fill();
+  if(logo){
+    const inner = 104, ix = lx + (lg-inner)/2, iy = ly + (lg-inner)/2;
+    ctx.save(); cardRound(ctx,ix,iy,inner,inner,16); ctx.clip();
+    ctx.drawImage(logo, ix, iy, inner, inner); ctx.restore();
+  }
+  const tx = lx - 30;
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#FFFFFF'; ctx.font = cardFont(50,true);
+  ctx.fillText('مستشفى العربي', tx, 116);
+  ctx.fillStyle = '#BEE0DC'; ctx.font = cardFont(34,false);
+  ctx.fillText('وحدة المناظير', tx, 170);
+
+  /* العنوان والتاريخ والعدد */
+  let y = HEAD + 76;
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#0E4C4A'; ctx.font = cardFont(58,true);
+  ctx.fillText('تنبيهات الصلاحية', W - PAD, y);
+  y += 58;
+  const {exp, near} = alertCounts();
+  const bits = [];
+  if(exp) bits.push(fmt(exp)+' منتهي');
+  if(near) bits.push(fmt(near)+' قريب الانتهاء');
+  const dateStr = new Date().toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  ctx.fillStyle = '#5B6B6A'; ctx.font = cardFont(32,false);
+  ctx.fillText(dateStr + ' · ' + (bits.length ? bits.join(' · ') : 'كله سليم'), W - PAD, y);
+
+  /* الصفوف */
+  y = HEAD + TITLE;
+  if(!boxes.length){
+    ctx.fillStyle = '#FFFFFF'; cardRound(ctx,PAD,y,W-PAD*2,emptyH-16,20); ctx.fill();
+    ctx.strokeStyle = '#A9CFCB'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#5B6B6A'; ctx.font = cardFont(34,true); ctx.textAlign = 'center';
+    ctx.fillText('مفيش تنبيهات دلوقتي — كل الأصناف صلاحيتها سليمة.', W/2, y + (emptyH-16)/2 + 12);
+    y += emptyH;
+  }
+  boxes.forEach(b=>{
+    const h = b.h;
+    ctx.fillStyle = '#FFFFFF'; cardRound(ctx,PAD,y,W-PAD*2,h,20); ctx.fill();
+    ctx.strokeStyle = '#A9CFCB'; ctx.lineWidth = 2; ctx.stroke();
+
+    const chipH = 58, cx = PAD + 26, cy = y + (h-chipH)/2;
+    ctx.fillStyle = b.r.kind==='exp' ? '#FBE0DE' : '#FDF0D2';
+    cardRound(ctx,cx,cy,b.chipW,chipH,14); ctx.fill();
+    ctx.fillStyle = b.r.kind==='exp' ? '#A31B12' : '#8A5A00';
+    ctx.font = cardFont(30,true); ctx.textAlign = 'center';
+    ctx.fillText(b.r.label, cx + b.chipW/2, cy + chipH/2 + 11);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#0E4C4A'; ctx.font = cardFont(36,true);
+    const startY = y + h/2 - (b.lines.length-1)*23 + 13;
+    b.lines.forEach((ln,i)=> ctx.fillText(ln, W - PAD - 26, startY + i*46));
+    y += h + ROWGAP;
+  });
+
+  return new Promise(res=> cv.toBlob(b=>res(b),'image/png'));
+}
+function downloadAlertsCard(blob){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'alerts.png';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 10000);
+  toast('اتنزلت الصورة alerts.png');
+}
+function deliverAlertsCard(blob){
+  const file = new File([blob], 'alerts.png', {type:'image/png'});
+  if(navigator.canShare && navigator.share && navigator.canShare({files:[file]})){
+    navigator.share({files:[file]}).catch(err=>{
+      if(err && err.name==='AbortError') return;
+      downloadAlertsCard(blob);
+    });
+    return;
+  }
+  downloadAlertsCard(blob);
+}
+function shareAlertsCard(){
+  const rows = alertsCardData();
+  const sig = alertsCardSig(rows);
+  if(CARD_CACHE.sig===sig && CARD_CACHE.blob){ deliverAlertsCard(CARD_CACHE.blob); return; }
+  buildAlertsCardBlob(rows).then(blob=>{
+    if(!blob){ toast('مش قادر أعمل الكارت'); return; }
+    CARD_CACHE = {sig, blob};
+    deliverAlertsCard(blob);
+  }).catch(()=>toast('مش قادر أعمل الكارت'));
 }
 
 /* ---------- KPI detail screens ---------- */
