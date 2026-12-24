@@ -642,7 +642,7 @@ details.steps div{margin-top:8px;font-size:13.5px;line-height:1.8}
 
   <button class="bigact" id="addCase">
     <span class="ico">＋</span>
-    <span class="txt"><span class="t">تسجيل صرف اليوم</span><span class="s">اختار الأصناف والكميات</span></span>
+    <span class="txt"><span class="t">تسجيل صرف اليوم</span><span class="s">اختار الأصناف والكمية — الرصيد ينقص فورًا</span></span>
   </button>
 
   <div class="quickrow">
@@ -1161,11 +1161,22 @@ function itemOptions(sel){
   return S.items.slice().sort((a,b)=>a.ar.localeCompare(b.ar,'ar'))
     .map(it=>`<option value="${it.id}" ${it.id===sel?'selected':''}>${it.ar} — متاح ${fmt(Math.max(0,balanceOf(it)))}</option>`).join('');
 }
+function availFor(itemId, caseId){
+  const it = S.items.find(x=>x.id===itemId);
+  if(!it) return 0;
+  let used = usedSinceReset(it.id);
+  if(caseId){
+    const cc = S.cases.find(x=>x.id===caseId);
+    if(cc) (cc.lines||[]).forEach(l=>{ if(l.itemId===itemId) used -= n(l.qty); });
+  }
+  return n(it.opening) + receivedSinceReset(it.id) - used;
+}
 function lineRowHtml(sel, qty){
   return `<div class="line-row">
     <select class="litem"><option value="">— اختار الصنف —</option>${itemOptions(sel)}</select>
     <input class="lqty" type="number" min="1" step="1" inputmode="numeric" placeholder="الكمية" value="${qty?n(qty):''}" />
     <button class="lrm" title="حذف">×</button>
+    <div class="lhint" style="grid-column:1 / -1;font-size:11.5px;line-height:1.5;margin:-3px 0 2px"></div>
   </div>`;
 }
 function caseModal(id){
@@ -1184,7 +1195,28 @@ function caseModal(id){
       <button class="btn" id="c_save">حفظ وخصم من الرصيد</button>
     </div>`);
   const linesBox = $('#lines');
-  const bind = ()=>{ linesBox.querySelectorAll('.lrm').forEach(b=>b.onclick=()=>{ b.closest('.line-row').remove(); }); };
+  const updHints = ()=>{
+    linesBox.querySelectorAll('.line-row').forEach(r=>{
+      const h = r.querySelector('.lhint'); if(!h) return;
+      const sel = r.querySelector('.litem').value;
+      const q = n(r.querySelector('.lqty').value);
+      if(!sel){ h.textContent = ''; return; }
+      const av = availFor(sel, c.id || null);
+      if(q > av){
+        h.style.color = '#B7413A';
+        h.textContent = 'الكمية أكبر من المتاح (' + fmt(av) + ') — مش هينفع نسجل أكتر من الرصيد';
+      } else {
+        h.style.color = '#5B6B6B';
+        h.textContent = 'المتاح ' + fmt(av) + (q > 0 ? ' · الباقي بعد الصرف ' + fmt(av - q) : '');
+      }
+    });
+  };
+  const bind = ()=>{
+    linesBox.querySelectorAll('.lrm').forEach(b=>b.onclick=()=>{ b.closest('.line-row').remove(); updHints(); });
+    linesBox.querySelectorAll('.litem').forEach(sel=>{ sel.onchange = updHints; });
+    linesBox.querySelectorAll('.lqty').forEach(inp=>{ inp.oninput = updHints; });
+    updHints();
+  };
   bind();
   $('#addLine').onclick = ()=>{ linesBox.insertAdjacentHTML('beforeend', lineRowHtml('', '')); bind(); };
   $('#c_save').onclick = ()=>{
@@ -1201,21 +1233,40 @@ function caseModal(id){
     });
     if(problem){ toast(problem); return; }
     if(!lines.length){ toast('اختار صنف واحد على الأقل'); return; }
+    let over = '';
+    const seen = {};
     for(const l of lines){
       const it = S.items.find(x=>x.id===l.itemId);
       if(!it) continue;
-      const others = id ? usedSinceReset(it.id) - n(((c.lines||[]).find(x=>x.itemId===it.id)||{}).qty) : usedSinceReset(it.id);
-      const avail = n(it.opening) + receivedSinceReset(it.id) - others;
+      seen[l.itemId] = (seen[l.itemId] || 0) + n(l.qty);
+      const avail = availFor(l.itemId, c.id || null);
+      if(seen[l.itemId] > avail){
+        over = '«' + it.ar + '» المتاح ' + fmt(avail) + ' بس — قلّل الكمية، مينفعش الرصيد يبقى بالسالب';
+        continue;
+      }
       const st = expState(it);
       if(st.key==='exp' && !confirm(`«${it.ar}» منتهي الصلاحية (${dmy(it.exp)}). أسجل الصرف برضه؟`)) return;
       if(st.key==='near' && !confirm(`«${it.ar}» قريب الانتهاء (${dmy(it.exp)}). أسجل الصرف برضه؟`)) return;
-      if(l.qty > avail && !confirm(`المتاح من «${it.ar}» ${fmt(avail)} بس. أسجل برضه؟`)) return;
     }
+    if(over){ toast(over); updHints(); return; }
     const rec = {id: c.id || uid(), no: n(c.no) || nextNo, date, lines, note: $('#c_note').value.trim()};
     if(c.id){ const i = S.cases.findIndex(x=>x.id===c.id); S.cases[i] = rec; }
     else S.cases.push(rec);
-    save(); closeModal(); renderAll();
-    toast('تم تسجيل الصرف — الرصيد اتخصم');
+    save(); renderAll();
+    const sumRows = lines.map(l=>{
+      const it = S.items.find(x=>x.id===l.itemId);
+      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #E3EFED;font-size:13px">
+        <span style="font-weight:700">${itemName(l.itemId)}</span>
+        <span style="color:#B7413A;font-weight:700">− ${fmt(l.qty)}</span>
+        <span>الباقي <b style="color:#0B3B39;font-size:14px">${fmt(it ? Math.max(0, balanceOf(it)) : 0)}</b></span>
+      </div>`;
+    }).join('');
+    openModal(`
+      <h3>تم تسجيل الاستهلاك ✓</h3>
+      <div class="muted" style="margin-bottom:6px">${dmy(date)} — الرصيد اتخصم فورًا</div>
+      ${sumRows}
+      <div class="foot"><button class="btn" onclick="closeModal()">تمام</button></div>`);
+    toast('تم التسجيل — الرصيد اتخصم');
   };
 }
 $('#addCase').onclick = ()=>caseModal(null);
@@ -1568,7 +1619,7 @@ renderAll();
 
 /* ---------- auto-update: pull a newer build without reinstalling ---------- */
 (function(){
-  const BUILD = '2026-12-24-b';
+  const BUILD = '2026-12-24-c';
   window.APP_BUILD = BUILD;
   function check(){
     /* رجوع من صفحة تسجيل الدخول: الرابط فيه باراميترات فايربيز — متعملش reload يضيعها */
@@ -1603,6 +1654,6 @@ if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){ windo
 /* مزامنة بين الموبايل والكمبيوتر — بعد تسجيل الدخول بحساب صاحب البرنامج */
 window.APP_SYNC={"col":"fiwgw7e2kj2bf6fwpk","keys":["ercp-log-v1"],"doc":"main","admin":"mohamedtaha21292@gmail.com","fb":{"apiKey":"AIzaSyAb68KhHL0AaAPY4fGfoqEsBQtH8gg9lHI","authDomain":"endoscopy-booking-b0297.firebaseapp.com","projectId":"endoscopy-booking-b0297","appId":"1:996959193080:web:c274a25f1599c63db8f80d"},"prefix":""};
 </script>
-<script src="sync2.js?v=20261224b"></script>
+<script src="sync2.js?v=20261224c"></script>
 </body>
 </html>
