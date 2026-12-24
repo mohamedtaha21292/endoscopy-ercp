@@ -210,6 +210,13 @@
   }
   function stop() { if (unsub) { unsub(); unsub = null; } }
 
+  /* دول كانوا بيتنادوا في boot() وفي apply() ومش متعرّفين في الملف خالص —
+     فكان بيحصل ReferenceError وboot() بتقف قبل firebase.initializeApp،
+     يعني المزامنة وتسجيل الدخول مكانوش بيشتغلوا خالص على أي جهاز. */
+  function purgeLocal() { return false; }
+  function hashDel() {}
+  function delNotice() {}
+
   /* تسجيل الدخول بالتحويل (redirect) — بيوديك صفحة جوجل في نفس التاب ومحتاجش popup.
      قبل كده كان signInWithPopup، وكروم على الكمبيوتر بيمنع النافذة فمفيش حاجة بتفتح خالص. */
   var SS_REDIR = 'appsync.' + COL + '.redirect';
