@@ -695,7 +695,6 @@ details.steps div{margin-top:8px;font-size:13.5px;line-height:1.8}
 <div class="screen" id="s-alerts">
   <div class="topbar">
     <button class="icobtn" data-go="home">‹ رجوع</button>
-    <button class="icobtn print-btn" id="printAlerts" type="button" onclick="printAlerts()">🖨️ طباعة</button>
     <button class="icobtn print-btn" id="waAlerts" type="button" onclick="shareAlertsCard()">📤 كارت واتساب</button>
     <div class="tt">التنبيهات<small id="alertCount">—</small></div>
   </div>
@@ -1021,8 +1020,8 @@ function renderAlerts(){
     const st = expState(it);
     if(st.key==='exp' || st.key==='near'){
       rows.push(`<div class="alertrow"><span class="nm">${it.ar}</span>
-        ${st.key==='exp'?`<span class="chip exp">منتهي ${dmy(it.exp)}</span>`:''}
-        ${st.key==='near'?`<span class="chip near">${st.label}</span>`:''}</div>`);
+        ${st.key==='exp'?`<span class="chip exp">منتهي · صلاحية ${dmy(it.exp)}</span>`:''}
+        ${st.key==='near'?`<span class="chip near">${st.label} · صلاحية ${dmy(it.exp)}</span>`:''}</div>`);
     }
   });
   box.innerHTML = rows.length ? rows.join('') :
@@ -1047,8 +1046,8 @@ function alertsCardData(){
   const rows = [];
   S.items.forEach(it=>{
     const st = expState(it);
-    if(st.key==='exp') rows.push({name: it.ar, label: 'منتهي', kind: 'exp'});
-    else if(st.key==='near') rows.push({name: it.ar, label: st.label, kind: 'near'});
+    if(st.key==='exp') rows.push({name: it.ar, label: 'منتهي · صلاحية '+dmy(it.exp), kind: 'exp'});
+    else if(st.key==='near') rows.push({name: it.ar, label: st.label+' · صلاحية '+dmy(it.exp), kind: 'near'});
   });
   return rows;
 }
@@ -1099,12 +1098,12 @@ async function buildAlertsCardBlob(rowsIn){
   const logo = await cardImage('icon-192.png');
   try{ if(document.fonts && document.fonts.ready) await document.fonts.ready; }catch(e){}
 
-  const W = 1080, PAD = 52, ROWGAP = 16, HEAD = 232, TITLE = 196;
+  const W = 1240, H = 1754, PAD = 64, ROWGAP = 14, HEAD = 270, TITLE = 190, FOOTER = 138;
   const cv = document.createElement('canvas');
   const measure = cv.getContext('2d');
   measure.direction = 'rtl';
 
-  /* قياس الصفوف الأول عشان الكارت يطول مع عدد الأصناف */
+  /* قياس الصفوف لتناسب صفحة A4 واحدة من غير قص */
   const boxes = rows.map(r=>{
     measure.font = cardFont(30,true);
     const chipW = Math.ceil(measure.measureText(r.label).width) + 44;
@@ -1113,9 +1112,14 @@ async function buildAlertsCardBlob(rowsIn){
     const lines = cardWrap(measure, r.name, nameMax);
     return {r, chipW, lines, h: Math.max(104, 42 + lines.length*46)};
   });
-  const rowsH = boxes.reduce((t,b)=>t + b.h + ROWGAP, 0);
+  const contentH = boxes.reduce((t,b)=>t + b.h, 0);
   const emptyH = boxes.length ? 0 : 104;
-  const H = HEAD + TITLE + emptyH + rowsH + PAD;
+  const rowTop = HEAD + TITLE;
+  const footerTop = H - FOOTER;
+  const rowsAvailable = footerTop - PAD - rowTop;
+  const rowGap = boxes.length > 1 ? Math.max(14, Math.min(48, (rowsAvailable-contentH)/(boxes.length-1))) : 14;
+  const rowsH = contentH + Math.max(0, boxes.length-1)*rowGap;
+  const fitScale = rowsH ? Math.min(1, rowsAvailable / rowsH) : 1;
 
   cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d');
@@ -1128,19 +1132,19 @@ async function buildAlertsCardBlob(rowsIn){
   ctx.fillStyle = '#116B66'; ctx.fillRect(0,HEAD-8,W,8);
 
   /* اللوجو */
-  const lg = 136, lx = W - PAD - lg, ly = 48;
+  const lg = 148, lx = W - PAD - lg, ly = 54;
   ctx.fillStyle = '#FFFFFF'; cardRound(ctx,lx,ly,lg,lg,26); ctx.fill();
   if(logo){
-    const inner = 104, ix = lx + (lg-inner)/2, iy = ly + (lg-inner)/2;
+    const inner = 116, ix = lx + (lg-inner)/2, iy = ly + (lg-inner)/2;
     ctx.save(); cardRound(ctx,ix,iy,inner,inner,16); ctx.clip();
     ctx.drawImage(logo, ix, iy, inner, inner); ctx.restore();
   }
-  const tx = lx - 30;
+  const tx = lx - 34;
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#FFFFFF'; ctx.font = cardFont(50,true);
-  ctx.fillText('مستشفى العربي', tx, 116);
-  ctx.fillStyle = '#BEE0DC'; ctx.font = cardFont(34,false);
-  ctx.fillText('وحدة المناظير', tx, 170);
+  ctx.fillStyle = '#FFFFFF'; ctx.font = cardFont(54,true);
+  ctx.fillText('مستشفى العربي', tx, 122);
+  ctx.fillStyle = '#BEE0DC'; ctx.font = cardFont(36,false);
+  ctx.fillText('وحدة المناظير', tx, 184);
 
   /* العنوان والتاريخ والعدد */
   let y = HEAD + 76;
@@ -1156,14 +1160,17 @@ async function buildAlertsCardBlob(rowsIn){
   ctx.fillStyle = '#5B6B6A'; ctx.font = cardFont(32,false);
   ctx.fillText(dateStr + ' · ' + (bits.length ? bits.join(' · ') : 'كله سليم'), W - PAD, y);
 
-  /* الصفوف */
-  y = HEAD + TITLE;
+  /* الصفوف، تصغير متناسق عند الحاجة لإظهارها كلها في صفحة واحدة */
+  ctx.save();
+  ctx.translate(W/2, rowTop);
+  ctx.scale(fitScale, fitScale);
+  ctx.translate(-W/2, -rowTop);
+  y = rowTop;
   if(!boxes.length){
     ctx.fillStyle = '#FFFFFF'; cardRound(ctx,PAD,y,W-PAD*2,emptyH-16,20); ctx.fill();
     ctx.strokeStyle = '#A9CFCB'; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = '#5B6B6A'; ctx.font = cardFont(34,true); ctx.textAlign = 'center';
     ctx.fillText('مفيش تنبيهات دلوقتي — كل الأصناف صلاحيتها سليمة.', W/2, y + (emptyH-16)/2 + 12);
-    y += emptyH;
   }
   boxes.forEach(b=>{
     const h = b.h;
@@ -1181,8 +1188,19 @@ async function buildAlertsCardBlob(rowsIn){
     ctx.fillStyle = '#0E4C4A'; ctx.font = cardFont(36,true);
     const startY = y + h/2 - (b.lines.length-1)*23 + 13;
     b.lines.forEach((ln,i)=> ctx.fillText(ln, W - PAD - 26, startY + i*46));
-    y += h + ROWGAP;
+    y += h + rowGap;
   });
+  ctx.restore();
+
+  /* تذييل مطابق لشريط الاعتماد الظاهر في التطبيق */
+  const fy = H - 112;
+  ctx.fillStyle = '#0B3F3D'; cardRound(ctx,PAD,fy,W-PAD*2,74,18); ctx.fill();
+  ctx.fillStyle = '#FFFFFF'; ctx.font = cardFont(24,false); ctx.textAlign = 'left';
+  ctx.fillText('H.N. Endoscopy', PAD+24, fy+45);
+  ctx.textAlign = 'right'; ctx.fillStyle = '#B8D5D2'; ctx.font = cardFont(16,false);
+  ctx.fillText('DESIGNED BY', W-PAD-24, fy+27);
+  ctx.fillStyle = '#FFFFFF'; ctx.font = cardFont(23,true);
+  ctx.fillText('Mr. Mohamed Taha', W-PAD-24, fy+54);
 
   return new Promise(res=> cv.toBlob(b=>res(b),'image/png'));
 }
