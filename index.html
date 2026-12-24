@@ -611,6 +611,7 @@ details.steps div{margin-top:8px;font-size:13.5px;line-height:1.8}
 @media print{ .screen:not(.on){display:none!important} .credit{display:none} }
 @page alerts{size:A4;margin:14mm}
 @media print{
+  html:has(body.printing-alerts){background:#fff!important}
   body.printing-alerts{page:alerts;background:#fff!important;color:#000!important;max-width:none!important;margin:0!important;padding:0!important}
   body.printing-alerts .screen:not(#s-alerts){display:none!important}
   body.printing-alerts > :not(#s-alerts){display:none!important}
