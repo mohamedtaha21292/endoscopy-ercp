@@ -720,7 +720,7 @@ details.steps div{margin-top:8px;font-size:13.5px;line-height:1.8}
 <!-- ===== CASES ===== -->
 <div class="screen" id="s-cases">
   <div class="topbar">
-    <button class="icobtn" data-go="home">‹ رجوع</button>
+    <button class="icobtn" data-go="home" id="casesBack">‹ رجوع</button>
     <div class="tt">الاستهلاك اليومي<small id="caseCount"></small></div>
     <button class="icobtn" id="addCase2">＋ صرف</button>
   </div>
@@ -760,6 +760,7 @@ details.steps div{margin-top:8px;font-size:13.5px;line-height:1.8}
     <div class="field" style="margin:0 0 10px"><span>من تاريخ</span><div id="rFromBox"></div></div>
     <div class="field" style="margin:0"><span>إلى تاريخ</span><div id="rToBox"></div></div>
     <button class="btn ghost small" id="repClear" style="width:100%;margin-top:10px">كل الفترة</button>
+    <button class="btn ghost small" id="repOpenCases" style="width:100%;margin-top:10px">سجل الصرف — تعديل أو مسح صرف غلط</button>
   </div>
   <div class="panel" style="padding:0;overflow:auto"><table class="rep" id="repTable"></table></div>
   <div class="panel">
@@ -1501,6 +1502,9 @@ function caseModal(id){
 }
 $('#addCase').onclick = ()=>caseModal(null);
 $('#addCase2').onclick = ()=>caseModal(null);
+let casesBack = 'home';
+$('#repOpenCases').onclick = ()=>{ casesBack = 'rep'; showScreen('cases'); };
+$('#casesBack').onclick = ()=>showScreen(casesBack);
 
 /* ---------- store ---------- */
 function renderStore(){
