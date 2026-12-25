@@ -423,7 +423,7 @@ body{font-size:17px;line-height:1.6}
 .bigact .s{display:block;font-size:13.5px;color:var(--grey);margin-top:2px}
 
 /* home: three tiles */
-.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
 .tile{background:#fff;border:0;border-radius:14px;padding:14px 8px;box-shadow:0 2px 10px rgba(0,0,0,.12);
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:100px}
 .tile .ic{font-size:22px;color:var(--petrol);line-height:1}
@@ -682,11 +682,8 @@ details.steps div{margin-top:8px;font-size:13.5px;line-height:1.8}
 
   <div class="tiles">
     <button class="tile" data-go="store"><span class="ic">▤</span><b>المخزن</b><span id="iCountSmall">—</span></button>
-    <button class="tile" data-go="cases"><span class="ic">≡</span><b>الاستهلاك اليومي</b><span id="cCountSmall">—</span></button>
     <button class="tile" data-go="rep"><span class="ic">▦</span><b>التقارير</b><span>الاستهلاك</span></button>
   </div>
-
-  <div class="kpis4" id="kpis"></div>
 
   <button class="morebtn" id="moreBtn">المزيد والإعدادات</button>
   <input type="file" id="restoreFile" accept="application/json,.json" hidden />
@@ -981,15 +978,7 @@ function alertCounts(){
 }
 function renderHome(){
   const items = S.items;
-  const usedQty = S.cases.reduce((s,c)=>s+(c.lines||[]).reduce((a,l)=>a+n(l.qty),0),0);
   const {exp,near} = alertCounts();
-  const kpis = [
-    [S.cases.length, 'عملية صرف', '', 'cases'],
-    [usedQty, 'أداة مستخدمة', '', 'used']
-  ];
-  $('#kpis').innerHTML = kpis.map(([v,l,c,k])=>
-    `<div class="k ${c}" data-kpi="${k}" role="button"><b>${v}</b><span>${l}<i class="ch">›</i></span></div>`).join('');
-  $('#kpis').querySelectorAll('[data-kpi]').forEach(el=>{ el.onclick = ()=>showKpi(el.dataset.kpi); });
 
   const st = $('#hstat');
   let cls='ok', ic='✓', t='المخزن سليم', sub='مفيش تنبيهات — كل الأصناف صلاحيتها سليمة.';
