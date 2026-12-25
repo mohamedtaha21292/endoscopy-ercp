@@ -639,8 +639,21 @@ details.steps div{margin-top:8px;font-size:13.5px;line-height:1.8}
   #s-alerts .topbar .tt{order:-1;flex:1 0 100%;font-size:14px}
   #s-alerts .topbar .icobtn{flex:1;padding:8px 6px;font-size:12.5px}
 }
+/* ===== الرئيسية تملأ طول شاشة الموبايل (شكل فقط) ===== */
+@media screen{
+  body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+  body:has(#s-home.on){padding-bottom:52px}
+  .credit{margin-top:auto}
+  #s-home.on{display:flex;flex-direction:column;flex:1 1 auto;padding-top:14px}
+  #s-home.on .bigact{flex:1 1 auto;min-height:70px}
+  #s-home.on .tiles{flex:1.5 1 auto;min-height:120px}
+  #s-home.on .tiles .tile{height:100%;min-height:0}
+  #s-home.on .tiles .tile .ic{font-size:28px}
+  #s-home.on .tiles .tile b{font-size:16.5px}
+}
 </style>
 </head>
+
 <body>
 <!-- ===== WELCOME ===== -->
 <div class="screen on" id="s-welcome">
