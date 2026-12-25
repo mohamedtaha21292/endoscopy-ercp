@@ -206,13 +206,13 @@ body{padding:0 0 0;background:#EAF3F2}
 .wcard .unit{font-size:13px;color:var(--grey);margin-top:4px}
 .wcard .btn{width:100%;margin-top:14px;padding:13px;font-size:16px;border-radius:11px}
 .smallnote{background:#fff;border-radius:12px;padding:10px;margin-top:10px;font-size:12px;color:var(--grey);text-align:center;box-shadow:var(--shadow)}
-.credit{max-width:720px;margin:14px auto 8px;padding:0 10px}
-.credit .bar{display:flex;align-items:center;gap:10px;background:var(--dark);color:#fff;border-radius:12px;padding:10px 12px;box-shadow:var(--shadow)}
+.credit{width:100%;max-width:720px;margin:14px auto 8px;padding:0 10px}
+.credit .bar{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;background:var(--dark);color:#fff;border-radius:12px;padding:10px 12px;box-shadow:var(--shadow)}
 .credit .bar img{width:34px;height:34px;background:#fff;border-radius:9px;padding:3px;object-fit:contain}
-.credit .bar .l{flex:1;line-height:1.25}
+.credit .bar .l{flex:none;line-height:1.15;text-align:center}
 .credit .bar .l small{display:block;font-size:9.5px;letter-spacing:1.5px;opacity:.75}
-.credit .bar .l b{font-size:14px;font-weight:700}
-.credit .bar .r{font-size:11px;opacity:.85}
+.credit .bar .l b{font-size:14px;font-weight:700;letter-spacing:.3px}
+.credit .bar .r{font-size:11px;line-height:1.2;opacity:.7;letter-spacing:.4px}
 .topbar{display:flex;align-items:center;gap:8px;background:#fff;border-radius:12px;padding:8px 10px;margin-bottom:10px;box-shadow:var(--shadow)}
 .topbar img{width:30px;height:34px;object-fit:contain}
 .topbar .tt{flex:1;font-size:15px;font-weight:700;color:var(--dark)}
@@ -642,7 +642,8 @@ details.steps div{margin-top:8px;font-size:13.5px;line-height:1.8}
 /* ===== الرئيسية تملأ طول شاشة الموبايل (شكل فقط) ===== */
 @media screen{
   body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
-  body:has(#s-home.on){padding-bottom:52px}
+  body{padding-bottom:52px}
+  body:has(#s-welcome.on){padding-bottom:0}
   body:has(#s-home.on) .credit{margin-top:auto}
   #s-home.on{display:flex;flex-direction:column;flex:1 1 auto;padding-top:14px}
   #s-home.on .bigact{flex:1 1 auto;min-height:70px}
@@ -650,6 +651,26 @@ details.steps div{margin-top:8px;font-size:13.5px;line-height:1.8}
   #s-home.on .tiles .tile{height:100%;min-height:0}
   #s-home.on .tiles .tile .ic{font-size:28px}
   #s-home.on .tiles .tile b{font-size:16.5px}
+}
+/* ===== شاشات قصيرة: نفس الشكل بمقاسات أضيق عشان الرئيسية تفضل في شاشة واحدة ===== */
+@media screen and (max-height:720px){
+  #s-home.on{padding-top:8px;padding-bottom:6px}
+  #s-home.on .topbar{padding:4px 2px;margin-bottom:8px;gap:8px}
+  #s-home.on .topbar .tt{font-size:17px;line-height:1.22}
+  #s-home.on .topbar .tt small{font-size:10.5px;margin-top:2px}
+  #s-home.on .hstat{padding:10px 12px;margin-bottom:8px}
+  #s-home.on .hstat .ico{width:40px;height:40px;flex:0 0 40px}
+  #s-home.on .hstat .t{font-size:15.5px}
+  #s-home.on .hstat .s{font-size:12.5px;margin-top:2px}
+  #s-home.on .bigact{padding:12px 14px;margin-bottom:8px;min-height:64px;gap:12px}
+  #s-home.on .quickrow{gap:8px;margin-bottom:8px}
+  #s-home.on .quickrow .qbtn{padding:11px 8px;font-size:14.5px}
+  #s-home.on .tiles{gap:8px;margin-bottom:8px;min-height:104px}
+  #s-home.on .morebtn{padding:12px;font-size:15px;margin-bottom:6px}
+  body{padding-bottom:50px}
+  body:has(#s-welcome.on){padding-bottom:0}
+  .credit{margin:6px auto 4px}
+  .credit .bar{padding:6px 12px;gap:1px}
 }
 </style>
 </head>
